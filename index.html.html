@@ -1,0 +1,525 @@
+# HTML content generation for Invader Game
+# We will create a professional, complete, and responsive single-file Invader Game in HTML/CSS/JS.
+# It should have on-screen touch controls for mobile compatibility (Left, Right, Fire buttons) as well as keyboard controls.
+# Let's save this as a single downloadable HTML file named "index.html".
+
+html_content = """<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>スペースインベーダー</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #111;
+            color: #fff;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: #000;
+            border: 2px solid #333;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+        }
+        #header {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: monospace;
+            border-bottom: 1px solid #222;
+        }
+        #score-container, #lives-container {
+            color: #0f0;
+        }
+        canvas {
+            flex-grow: 1;
+            width: 100%;
+            background-color: #050505;
+            display: block;
+        }
+        #controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px 25px 20px;
+            background-color: #111;
+            border-top: 1px solid #222;
+            height: 120px;
+        }
+        .btn-dir {
+            width: 70px;
+            height: 70px;
+            background-color: #222;
+            border: 2px solid #444;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            outline: none;
+        }
+        .btn-dir:active {
+            background-color: #333;
+            border-color: #0f0;
+        }
+        #btn-fire {
+            width: 90px;
+            height: 70px;
+            background-color: #ff3b30;
+            border: 2px solid #ff453a;
+            border-radius: 15px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            outline: none;
+            box-shadow: 0 4px 0 #b3241b;
+        }
+        #btn-fire:active {
+            background-color: #ff453a;
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+        #screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        #screen-overlay h1 {
+            color: #0f0;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            text-shadow: 0 0 10px rgba(0,255,0,0.5);
+        }
+        #screen-overlay p {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 30px;
+            text-align: center;
+            padding: 0 20px;
+        }
+        #start-button {
+            padding: 12px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #0f0;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.4);
+        }
+        #start-button:active {
+            background-color: #0c0;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="header">
+        <div id="score-container">SCORE: <span id="score">0000</span></div>
+        <div id="lives-container">LIVES: <span id="lives">❤❤❤</span></div>
+    </div>
+    
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="controls">
+        <div style="display: flex; gap: 15px;">
+            <div class="btn-dir" id="btn-left">◀</div>
+            <div class="btn-dir" id="btn-right">▶</div>
+        </div>
+        <div id="btn-fire">FIRE</div>
+    </div>
+
+    <div id="screen-overlay">
+        <h1 id="overlay-title">SPACE INVADERS</h1>
+        <p id="overlay-desc">画面下のボタンか、PCの左右矢印キー [◀][▶] とスペースキー [Space] で操作します。</p>
+        <button id="start-button">START GAME</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+    const overlay = document.getElementById('screen-overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const startBtn = document.getElementById('start-button');
+
+    // Canvas size setup for matching screen layout
+    function resizeCanvas() {
+        canvas.width = canvas.clientWidth;
+        canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Game variables
+    let score = 0;
+    let lives = 3;
+    let gameOver = true;
+    let gameWon = false;
+
+    // Player Object
+    const player = {
+        x: 0,
+        y: 0,
+        width: 40,
+        height: 20,
+        speed: 5,
+        movingLeft: false,
+        movingRight: false,
+        lastShotTime: 0,
+        shootCooldown: 350, // ms
+        init() {
+            this.x = canvas.width / 2 - this.width / 2;
+            this.y = canvas.height - 40;
+        },
+        draw() {
+            ctx.fillStyle = '#0f0';
+            // Draw a retro spaceship shape
+            ctx.beginPath();
+            ctx.moveTo(this.x + this.width / 2, this.y);
+            ctx.lineTo(this.x + this.width, this.y + this.height);
+            ctx.lineTo(this.x, this.y + this.height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Turret top
+            ctx.fillRect(this.x + this.width / 2 - 3, this.y - 4, 6, 4);
+        },
+        update() {
+            if (this.movingLeft) {
+                this.x -= this.speed;
+            }
+            if (this.movingRight) {
+                this.x += this.speed;
+            }
+            // Clamping inside canvas
+            if (this.x < 0) this.x = 0;
+            if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+        }
+    };
+
+    // Projectile systems
+    let bullets = [];
+    let enemyBullets = [];
+
+    class Bullet {
+        constructor(x, y, isEnemy = false) {
+            this.x = x;
+            this.y = y;
+            this.width = 3;
+            this.height = 10;
+            this.speed = isEnemy ? 4 : -7;
+            this.isEnemy = isEnemy;
+        }
+        draw() {
+            ctx.fillStyle = this.isEnemy ? '#ff3b30' : '#0f0';
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+        }
+        update() {
+            this.y += this.speed;
+        }
+    }
+
+    // Alien / Enemy class
+    class Enemy {
+        constructor(x, y, row) {
+            this.x = x;
+            this.y = y;
+            this.width = 25;
+            this.height = 18;
+            this.row = row; // Determine color and type
+            this.color = row === 0 ? '#ff3b30' : (row < 3 ? '#007aff' : '#ffcc00');
+        }
+        draw() {
+            ctx.fillStyle = this.color;
+            // Retro blocky space invader design
+            ctx.fillRect(this.x + 4, this.y, this.width - 8, this.height);
+            ctx.fillRect(this.x, this.y + 4, this.width, this.height - 8);
+            // Antennas / Legs
+            ctx.fillRect(this.x + 2, this.y + this.height - 2, 4, 4);
+            ctx.fillRect(this.x + this.width - 6, this.y + this.height - 2, 4, 4);
+            ctx.fillRect(this.x + 6, this.y - 3, 2, 3);
+            ctx.fillRect(this.x + this.width - 8, this.y - 3, 2, 3);
+            // Eyes (draw in background color)
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(this.x + 6, this.y + 5, 4, 4);
+            ctx.fillRect(this.x + this.width - 10, this.y + 5, 4, 4);
+        }
+    }
+
+    let enemies = [];
+    let enemyDirection = 1; // 1 = Right, -1 = Left
+    let enemySpeed = 1;
+    let enemyStepDown = 12;
+
+    function initEnemies() {
+        enemies = [];
+        const cols = 7;
+        const rows = 4;
+        const spacingX = 40;
+        const spacingY = 30;
+        const startX = (canvas.width - (cols * spacingX)) / 2;
+        const startY = 50;
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                enemies.push(new Enemy(startX + c * spacingX, startY + r * spacingY, r));
+            }
+        }
+        enemyDirection = 1;
+        enemySpeed = 0.8 + (score * 0.0001); // Slightly speed up as points increase
+    }
+
+    // Touch controls and Keyboard listeners
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space') {
+            shootPlayerBullet();
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+
+    // Touch events for left/right/fire buttons
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnFire = document.getElementById('btn-fire');
+
+    btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); player.movingLeft = true; });
+    btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); player.movingLeft = false; });
+    btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); player.movingRight = true; });
+    btnRight.addEventListener('touchend', (e) => { e.preventDefault(); player.movingRight = false; });
+
+    btnFire.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        shootPlayerBullet();
+    });
+
+    // Handle falling back to keyboard flags
+    function handleInput() {
+        if (keys['ArrowLeft']) {
+            player.movingLeft = true;
+        } else if (!btnLeft.matches(':active')) {
+            // Keep active state touch support
+            if (!('ontouchstart' in window)) player.movingLeft = false;
+        }
+        if (keys['ArrowRight']) {
+            player.movingRight = true;
+        } else if (!btnRight.matches(':active')) {
+            if (!('ontouchstart' in window)) player.movingRight = false;
+        }
+    }
+
+    function shootPlayerBullet() {
+        if (gameOver) return;
+        const now = Date.now();
+        if (now - player.lastShotTime >= player.shootCooldown) {
+            bullets.push(new Bullet(player.x + player.width / 2 - 1.5, player.y - 10));
+            player.lastShotTime = now;
+        }
+    }
+
+    function enemyShoot() {
+        if (enemies.length === 0 || Math.random() > 0.02) return; // 2% chance per frame to attempt shot
+        const shooter = enemies[Math.floor(Math.random() * enemies.length)];
+        // Check cooldown or limit active enemy bullets
+        if (enemyBullets.length < 3) {
+            enemyBullets.push(new Bullet(shooter.x + shooter.width / 2, shooter.y + shooter.height, true));
+        }
+    }
+
+    // Simple AABB Collision box check
+    function rectCollide(r1, r2) {
+        return r1.x < r2.x + r2.width &&
+               r1.x + r1.width > r2.x &&
+               r1.y < r2.y + r2.height &&
+               r1.y + r1.height > r2.y;
+    }
+
+    // Main Game Loop
+    function update() {
+        if (gameOver) return;
+
+        handleInput();
+        player.update();
+
+        // Update player bullets
+        bullets.forEach((b, idx) => {
+            b.update();
+            if (b.y < 0) bullets.splice(idx, 1);
+        });
+
+        // Update enemy bullets
+        enemyBullets.forEach((eb, idx) => {
+            eb.update();
+            if (eb.y > canvas.height) enemyBullets.splice(idx, 1);
+
+            // Collision with player
+            if (rectCollide(eb, player)) {
+                enemyBullets.splice(idx, 1);
+                lives--;
+                updateHeader();
+                if (lives <= 0) {
+                    endGame(false);
+                }
+            }
+        });
+
+        // Update enemy movement
+        let touchEdge = false;
+        enemies.forEach(enemy => {
+            enemy.x += enemyDirection * enemySpeed;
+            if (enemy.x <= 0 || enemy.x + enemy.width >= canvas.width) {
+                touchEdge = true;
+            }
+
+            // Game over if enemies touch the player level
+            if (enemy.y + enemy.height >= player.y) {
+                endGame(false);
+            }
+        });
+
+        if (touchEdge) {
+            enemyDirection *= -1;
+            enemies.forEach(enemy => {
+                enemy.y += enemyStepDown;
+            });
+        }
+
+        // Bullet hitting enemies
+        bullets.forEach((b, bIdx) => {
+            enemies.forEach((enemy, eIdx) => {
+                if (rectCollide(b, enemy)) {
+                    bullets.splice(bIdx, 1);
+                    enemies.splice(eIdx, 1);
+                    score += 100 * (4 - enemy.row);
+                    updateHeader();
+
+                    if (enemies.length === 0) {
+                        endGame(true);
+                    }
+                }
+            });
+        });
+
+        // Randomly attempt enemy shooting
+        enemyShoot();
+    }
+
+    function updateHeader() {
+        scoreEl.innerText = String(score).padStart(4, '0');
+        livesEl.innerText = '❤'.repeat(Math.max(0, lives)) || 'GAME OVER';
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Background matrix stars effect
+        ctx.fillStyle = 'rgba(0, 255, 0, 0.05)';
+        for(let i = 0; i < 15; i++) {
+            let x = (Math.sin(Date.now() * 0.001 + i) + 1) * 0.5 * canvas.width;
+            let y = ((Date.now() * 0.05 + (i * 100)) % canvas.height);
+            ctx.fillRect(x, y, 2, 2);
+        }
+
+        if (!gameOver) {
+            player.draw();
+            enemies.forEach(enemy => enemy.draw());
+            bullets.forEach(b => b.draw());
+            enemyBullets.forEach(eb => eb.draw());
+        }
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function startGame() {
+        score = 0;
+        lives = 3;
+        bullets = [];
+        enemyBullets = [];
+        gameOver = false;
+        gameWon = false;
+        updateHeader();
+        resizeCanvas();
+        player.init();
+        initEnemies();
+        overlay.classList.add('hidden');
+    }
+
+    function endGame(victory) {
+        gameOver = true;
+        gameWon = victory;
+        overlayTitle.innerText = victory ? "MISSION ACCOMPLISHED" : "GAME OVER";
+        overlayTitle.style.color = victory ? "#0f0" : "#ff3b30";
+        overlayDesc.innerText = `最終スコア: ${score}点\nもう一度挑戦してみましょう！`;
+        startBtn.innerText = "PLAY AGAIN";
+        overlay.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    // Initial draw to show blank canvas
+    draw();
+    gameLoop();
+</script>
+
+</body>
+</html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print("SUCCESS: index.html has been generated.")
